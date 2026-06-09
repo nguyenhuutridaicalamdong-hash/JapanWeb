@@ -1,0 +1,116 @@
+@{
+    ViewData["Title"] = "Bảng Điều Khiển Quản Trị";
+}
+
+<div class="admin-dashboard-container">
+    <div class="admin-header">
+        <div class="admin-header-title">
+            <span class="admin-kanji">管理パネル</span>
+            <h1>Danh Sách Đặt Bàn (Miyabi)</h1>
+            <p>Hệ thống theo dõi thông tin đặt bàn của thực khách thời gian thực.</p>
+        </div>
+        <div class="admin-stats">
+            <div class="stat-card">
+                <span class="stat-num" id="totalBookingsCount">0</span>
+                <span class="stat-label">Tổng Đặt Bàn</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="admin-table-wrapper">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>Khách Hàng</th>
+                    <th>Số Điện Thoại</th>
+                    <th>Ngày Đặt</th>
+                    <th>Giờ Phục Vụ</th>
+                    <th>Khu Vực</th>
+                    <th>Số Khách</th>
+                    <th>Trạng Thái</th>
+                    <th>Thao Tác</th>
+                </tr>
+            </thead>
+            <tbody id="bookingsTableBody">
+                <!-- Nội dung danh sách đặt bàn được nạp từ JS -->
+            </tbody>
+        </table>
+        <div id="noBookingsMsg" class="no-bookings-message" style="display: none;">
+            <p>Hiện tại chưa có lượt đặt bàn nào được ghi nhận.</p>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            // Chỉ cho phép admin truy cập trang này
+            const loggedInUser = sessionStorage.getItem("loggedInUser");
+            if (!loggedInUser || loggedInUser.toLowerCase() !== "admin") {
+                alert("Bạn không có quyền truy cập trang quản trị này!");
+                window.location.href = "/";
+                return;
+            }
+
+            const bookingsTableBody = document.getElementById("bookingsTableBody");
+            const totalBookingsCount = document.getElementById("totalBookingsCount");
+            const noBookingsMsg = document.getElementById("noBookingsMsg");
+
+            const renderBookings = () => {
+                const bookings = JSON.parse(localStorage.getItem("miyabi_bookings") || "[]");
+                totalBookingsCount.innerText = bookings.length;
+                
+                if (bookings.length === 0) {
+                    bookingsTableBody.innerHTML = "";
+                    noBookingsMsg.style.display = "block";
+                    return;
+                }
+
+                noBookingsMsg.style.display = "none";
+                bookingsTableBody.innerHTML = bookings.map(b => `
+                    <tr id="booking-row-${b.id}">
+                        <td><strong>${b.name}</strong></td>
+                        <td>${b.phone}</td>
+                        <td>${b.date}</td>
+                        <td><span class="badge-time">${b.time}</span></td>
+                        <td>${b.area}</td>
+                        <td>${b.guests} khách</td>
+                        <td><span class="status-badge ${getStatusClass(b.status)}" id="status-text-${b.id}">${b.status}</span></td>
+                        <td>
+                            <div class="action-buttons">
+                                <button onclick="updateStatus(${b.id}, 'Đã xác nhận')" class="action-btn confirm-btn">Xác nhận</button>
+                                <button onclick="updateStatus(${b.id}, 'Hủy bỏ')" class="action-btn cancel-btn">Hủy</button>
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+            };
+
+            window.updateStatus = (id, newStatus) => {
+                const bookings = JSON.parse(localStorage.getItem("miyabi_bookings") || "[]");
+                const bookingIndex = bookings.findIndex(b => b.id === id);
+                if (bookingIndex !== -1) {
+                    bookings[bookingIndex].status = newStatus;
+                    localStorage.setItem("miyabi_bookings", JSON.stringify(bookings));
+                    
+                    // Cập nhật giao diện
+                    const statusText = document.getElementById(`status-text-${id}`);
+                    if (statusText) {
+                        statusText.innerText = newStatus;
+                        statusText.className = `status-badge ${getStatusClass(newStatus)}`;
+                    }
+                }
+            };
+
+            const getStatusClass = (status) => {
+                switch(status) {
+                    case "Đã xác nhận": return "confirmed";
+                    case "Hủy bỏ": return "cancelled";
+                    default: return "pending";
+                }
+            };
+
+            renderBookings();
+        });
+    </script>
+}
